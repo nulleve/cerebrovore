@@ -438,18 +438,7 @@ export class WSContext {
           : item
       })
     } else {
-
-      this.pushItem({
-        type: "message",
-        id: id,
-        lrcdata: {
-          mine: false,
-          muted: false,
-          body: insertSIntoAStringAtIdx(s, "", idx),
-          pub: false
-        },
-        replies: []
-      })
+      this.requestItemByID(id)
     }
   }
 
@@ -461,19 +450,17 @@ export class WSContext {
           : item
       })
     } else {
-
-      this.pushItem({
-        type: "message",
-        id: id,
-        lrcdata: {
-          mine: false,
-          muted: false,
-          body: deleteFromAStringBetweenIdxs("", idx1, idx2),
-          pub: false
-        },
-        replies: []
-      })
+      this.requestItemByID(id)
     }
+  }
+
+  requestItemByID = (id: number) => {
+    const get: lrc.Get = {
+      item: {
+        id: id
+      }
+    }
+    this.ws?.send(lrc.Event.toBinary({ msg: { oneofKind: "get", get: get } }) as BufferSource)
   }
 
   pushToLog = (id: number, ba: Uint8Array, type: string) => {
@@ -912,6 +899,87 @@ function parseEvent(binary: MessageEvent<any>, ctx: WSContext): number {
       }
       if (event.msg.get.topic !== undefined) {
         ctx.setTopic(event.msg.get.topic)
+      }
+      if (event.msg.get.item !== undefined) {
+        const item = event.msg.get.item
+        const id = item.id
+        if (id !== 0) {
+          if (item.mediainit !== undefined) {
+            const mine = item.mediainit.echoed ?? false
+            const init: cbv.LrcInit = {
+              ...(item.mediainit.color && { color: item.mediainit.color }),
+              ...(item.mediainit.nick && { nick: item.mediainit.nick }),
+              ...(item.mediainit.externalID && { handle: item.mediainit.externalID }),
+              ...(item.mediainit.nonce && { nonce: item.mediainit.nonce }),
+            }
+            if (ctx.existingindices.get(id)) {
+              ctx.items = ctx.items.map((cur: cbv.Item) => {
+                return cur.id === id
+                  ? {
+                    ...cur,
+                    type: "image",
+                    lrcdata: {
+                      mine: mine,
+                      muted: cur.lrcdata.muted,
+                      init: init,
+                    },
+                  }
+                  : cur
+              })
+            } else {
+              ctx.pushItem({
+                type: "image",
+                id: id,
+                lrcdata: {
+                  mine: mine,
+                  muted: false,
+                  init: init,
+                },
+                replies: []
+              })
+            }
+          } else {
+            const mine = item.init?.echoed ?? false
+            const init: cbv.LrcInit | undefined = item.init
+              ? {
+                ...(item.init.color && { color: item.init.color }),
+                ...(item.init.nick && { nick: item.init.nick }),
+                ...(item.init.externalID && { handle: item.init.externalID }),
+                ...(item.init.nonce && { nonce: item.init.nonce }),
+              }
+              : undefined
+            if (ctx.existingindices.get(id)) {
+              ctx.items = ctx.items.map((cur: cbv.Item) => {
+                return cur.id === id
+                  ? {
+                    ...cur,
+                    type: "message",
+                    lrcdata: {
+                      mine: mine,
+                      muted: cur.lrcdata.muted,
+                      body: item.body ?? "",
+                      ...(init && { init: init }),
+                      ...(isMessage(cur) && cur.lrcdata.pub !== undefined && { pub: cur.lrcdata.pub }),
+                    },
+                  }
+                  : cur
+              })
+            } else {
+              ctx.pushItem({
+                type: "message",
+                id: id,
+                lrcdata: {
+                  mine: mine,
+                  muted: false,
+                  body: item.body ?? "",
+                  ...(init && { init: init }),
+                },
+                replies: []
+              })
+            }
+          }
+        }
+        return 1
       }
       return 0
     }

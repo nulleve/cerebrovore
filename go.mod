@@ -9,7 +9,7 @@ require (
 	github.com/jackc/pgx/v5 v5.8.0
 	github.com/joho/godotenv v1.5.1
 	github.com/rachel-mp4/lrcd v0.2.13
-	github.com/rachel-mp4/lrcproto v1.3.1
+	github.com/rachel-mp4/lrcproto v1.4.0
 	golang.org/x/crypto v0.48.0
 	golang.org/x/image v0.36.0
 	golang.org/x/term v0.41.0
@@ -25,3 +25,7 @@ require (
 	golang.org/x/text v0.34.0 // indirect
 	google.golang.org/protobuf v1.36.6 // indirect
 )
+
+replace github.com/rachel-mp4/lrcd => ../lrcd
+
+replace github.com/rachel-mp4/lrcproto => ../lrcproto
